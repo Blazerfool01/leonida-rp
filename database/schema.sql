@@ -1,0 +1,18 @@
+create schema leonida;
+revoke all on schema leonida from public, anon, authenticated;
+set search_path=leonida,pg_catalog;
+create table campaign(id text primary key, title text not null, day integer not null default 0 check(day>=0), world_time timestamp, chapter integer not null default 0, settings jsonb not null);
+create table characters(id text primary key, name text not null, controller text not null check(controller in ('player','narrator')), details jsonb not null, visibility text not null default 'narrator' check(visibility in ('player','narrator')));
+create table events(id text primary key, day integer not null check(day>=0), world_time timestamp, summary text not null, visibility text not null check(visibility in ('player','narrator')));
+create table relationships(id text primary key, subject text references characters, target text references characters, state jsonb not null, visibility text not null default 'narrator', unique(subject,target), check(subject<>target));
+create table memories(id text primary key, character_id text not null references characters, event_id text references events, content text not null, significance text, visibility text not null default 'narrator');
+create table character_knowledge(id text primary key, character_id text not null references characters, event_id text references events, fact text not null, source text not null, visibility text not null default 'narrator');
+create table accounts(id text primary key, character_id text not null references characters, kind text not null check(kind in ('cash','bank')), opening_balance numeric(14,2) not null check(opening_balance>=0), visibility text not null, unique(character_id,kind));
+create table transactions(id text primary key, account_id text not null references accounts, event_id text references events, amount numeric(14,2) not null check(amount<>0), description text not null, day integer not null check(day>=0));
+create table assets(id text primary key, character_id text not null references characters, kind text not null, tenure text not null, details jsonb not null, visibility text not null);
+create table obligations(id text primary key, character_id text not null references characters, description text not null, amount numeric(14,2) check(amount>=0), due_at timestamp, status text not null, recurrence text, visibility text not null);
+create table checkpoints(id text primary key, created_at timestamptz not null default now(), day integer not null, snapshot jsonb not null, visibility text not null default 'narrator');
+create view balances with (security_invoker=true) as select a.id,a.character_id,a.kind,a.visibility,a.opening_balance+coalesce(sum(t.amount),0) as balance from accounts a left join transactions t on t.account_id=a.id group by a.id;
+do $$ declare t record; begin for t in select tablename from pg_tables where schemaname='leonida' loop execute format('alter table leonida.%I enable row level security',t.tablename); end loop; end $$;
+revoke all on all tables in schema leonida from public,anon,authenticated;
+reset search_path;
