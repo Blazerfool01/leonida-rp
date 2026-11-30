@@ -16,7 +16,25 @@ export const originalCheckpoint: Checkpoint = {
   rent: { amountCents: 65000, status: "current month paid", due: null },
 };
 
-export function seedWorkspace(): Workspace {
+export function seedWorkspace(environment: "canonical" | "sandbox" = "canonical"): Workspace {
+  if (environment === "sandbox") {
+    const baseline: Checkpoint = {
+      id: "SANDBOX-BASELINE", createdAt: "2026-01-01T00:00:00Z", title: "Leonida: Two Lives",
+      day: 0, chapter: 0, status: "prelaunch", worldTime: null, cashCents: 0, bankCents: 0,
+      vehicle: null, relationship: "Undisclosed", rent: null,
+    };
+    return {
+      canonical: baseline, working: makeJournal(baseline), archive: [], rehearsals: [],
+      audit: {
+        kind: "leonida-audit-v1", checkedAt: baseline.createdAt, checkpoint: null,
+        sources: {
+          notion: { status: "unchecked", evidence: "Sandbox." },
+          supabase: { status: "unchecked", evidence: "Sandbox." },
+          github: { status: "unchecked", evidence: "Sandbox." },
+        },
+      },
+    };
+  }
   return {
     canonical: originalCheckpoint,
     working: makeJournal(originalCheckpoint),

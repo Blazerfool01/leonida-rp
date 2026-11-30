@@ -1,0 +1,114 @@
+name: Publish Leonida
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: "7,17,27,37,47,57 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('leonida-check-{0}', github.event.pull_request.number) || 'leonida-pages' }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request' || github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && vars.LEONIDA_PAGES_DEPLOY != 'true')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build:pages
+
+  release:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.LEONIDA_PAGES_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    environment: leonida-publication
+    outputs:
+      ref: ${{ steps.persist.outputs.ref }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Process approved sandbox changes
+        if: vars.LEONIDA_SANDBOX_SYNC == 'true'
+        env:
+          LEONIDA_PUBLICATION_DATABASE_URL: ${{ secrets.LEONIDA_SANDBOX_DATABASE_URL }}
+        run: node scripts/publish.mjs sandbox
+      - name: Process approved canonical changes
+        if: vars.LEONIDA_CANONICAL_SYNC == 'true'
+        env:
+          LEONIDA_PUBLICATION_DATABASE_URL: ${{ secrets.LEONIDA_CANONICAL_DATABASE_URL }}
+        run: node scripts/publish.mjs canonical
+      - run: npm run build:pages
+      - name: Preserve validated publication history
+        id: persist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          if [ -d publication ]; then
+            git add -- publication
+            if ! git diff --cached --quiet; then
+              git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -qm 'Record approved Leonida publication'
+              gh auth setup-git --hostname github.com
+              git push origin HEAD:main
+            fi
+          fi
+          git fetch origin main
+          test "$(git rev-parse HEAD)" = "$(git rev-parse FETCH_HEAD)"
+          echo "ref=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    needs: release
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+  verify:
+    needs: [release, deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.release.outputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run build:pages
+      - run: node scripts/verify-pages.mjs

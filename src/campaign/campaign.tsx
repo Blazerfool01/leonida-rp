@@ -1,19 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BookOpen, CircleCheck, Clapperboard, LayoutDashboard, Laptop, Menu, ShieldCheck, Users, Wallet, Waves, X } from "lucide-react";
+import { BookOpen, CircleCheck, Clapperboard, LayoutDashboard, Laptop, Menu, History, ShieldCheck, Users, Wallet, Waves, X } from "lucide-react";
 import { CampaignModal, type ModalState } from "./forms";
 import { Ledger } from "./ledger";
 import { current, type Command, type Snapshot } from "./model";
 import { Overview } from "./overview";
+import { Publication } from "./publication";
+import type { Environment } from "./public-snapshot.mts";
 import { People, type PeopleTab } from "./people";
 import { Audit, Reference, type ReferenceTab } from "./reference";
 import { SceneDesk } from "./scene-desk";
 import { seedWorkspace } from "./seed";
 import { loadWorkspace, saveWorkspace, WorkspaceConflict } from "./storage";
 import { Alert, Badge } from "./ui";
+import { usePublication } from "./use-publication";
 
 const nav = [
+  { id: "published", label: "Published campaign", icon: History, group: "Reference" },
   { id: "overview", label: "Overview", icon: LayoutDashboard, group: "Workspace" },
   { id: "scenes", label: "Scene desk", icon: Clapperboard, group: "Workspace" },
   { id: "ledger", label: "Ledger", icon: Wallet, group: "Workspace" },
@@ -24,7 +28,14 @@ const nav = [
 type Page = typeof nav[number]["id"];
 
 export default function Campaign() {
-  const [snapshot, setSnapshot] = useState<Snapshot>(() => ({ revision: 0, workspace: seedWorkspace() }));
+  const [environment, setEnvironment] = useState<Environment>("canonical");
+  return <CampaignWorkspace key={environment} environment={environment} onEnvironment={setEnvironment} />;
+}
+
+function CampaignWorkspace({ environment, onEnvironment }: {
+  environment: Environment; onEnvironment: (value: Environment) => void;
+}) {
+  const [snapshot, setSnapshot] = useState<Snapshot>(() => ({ revision: 0, workspace: seedWorkspace(environment) }));
   const [page, setPage] = useState<Page>("overview");
   const [peopleTab, setPeopleTab] = useState<PeopleTab>("relationship");
   const [referenceTab, setReferenceTab] = useState<ReferenceTab>("confirmed");
@@ -38,33 +49,34 @@ export default function Campaign() {
   const inflight = useRef(false);
   const pending = useRef<{ key: string; id: string } | null>(null);
   const modalSequence = useRef(0);
+  const publication = usePublication(environment);
   const { workspace } = snapshot;
   const timeline = current(workspace.working);
 
   const load = useCallback(async () => {
     setLoadError("");
     try {
-      const data = await loadWorkspace();
+      const data = await loadWorkspace(environment);
       setSnapshot(latest => data.revision >= latest.revision ? data : latest);
       setReady(true);
     } catch {
       setReady(false);
       setLoadError("The journal could not be opened in this browser.");
     }
-  }, []);
+  }, [environment]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
     const syncHash = () => {
       const hash = window.location.hash.slice(1);
       const requested = nav.find(item => item.id === hash);
-      if (requested) setPage(requested.id);
+      if (requested && !(environment === "sandbox" && (requested.id === "audit" || requested.id === "canon"))) setPage(requested.id);
       if (!hash) setPage("overview");
     };
     syncHash();
     window.addEventListener("hashchange", syncHash);
     return () => window.removeEventListener("hashchange", syncHash);
-  }, []);
+  }, [environment]);
   useEffect(() => {
     if (!toast) return;
     const timeout = window.setTimeout(() => setToast(""), 4200);
@@ -105,7 +117,7 @@ export default function Campaign() {
     const key = JSON.stringify(command);
     if (pending.current?.key !== key) pending.current = { key, id: crypto.randomUUID() };
     try {
-      const data = await saveWorkspace(pending.current.id, snapshot.revision, command);
+      const data = await saveWorkspace(environment, pending.current.id, snapshot.revision, command);
       pending.current = null;
       setSnapshot(data);
       setModal(null);
@@ -154,13 +166,21 @@ export default function Campaign() {
         <span className="brand-icon"><Waves size={23} strokeWidth={2.15} aria-hidden="true" /></span>
         <span><strong>LEONIDA</strong><small>TWO LIVES</small></span>
       </a>
+      <label className="environment-picker">
+        Campaign environment
+        <select value={environment} onChange={event => onEnvironment(event.target.value === "sandbox" ? "sandbox" : "canonical")}>
+          <option value="canonical">Canonical</option>
+          <option value="sandbox">Sandbox</option>
+        </select>
+      </label>
       <nav className="sidebar-nav" aria-label="Sections">
         {(["Workspace", "Reference"] as const).map(group => <div className="nav-group" key={group}>
           <p>{group}</p>
-          {nav.filter(item => item.group === group).map(item => <a href={`#${item.id}`} key={item.id}
+          {nav.filter(item => item.group === group && (environment === "canonical" || (item.id !== "audit" && item.id !== "canon"))).map(item => <a href={`#${item.id}`} key={item.id}
             className={page === item.id ? "active" : ""} aria-current={page === item.id ? "page" : undefined}
             onClick={event => { if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return; event.preventDefault(); navigate(item.id); }}>
             <item.icon size={19} strokeWidth={1.8} aria-hidden="true" />{item.label}
+            {item.id === "published" && publication.entry && <Badge>r{publication.entry.manifest.revision}</Badge>}
           </a>)}
         </div>)}
       </nav>
@@ -176,20 +196,21 @@ export default function Campaign() {
           </button>
           <span>Campaign</span><span className="crumb-divider">/</span><strong>{nav.find(item => item.id === page)?.label}</strong>
         </div>
-        <Badge tone={timeline.prelaunch ? "amber" : "green"} dot>{timeline.prelaunch ? "Prelaunch" : "In play"}</Badge>
+        <Badge tone={environment === "sandbox" ? "violet" : timeline.prelaunch ? "amber" : "green"} dot>{environment === "sandbox" ? "Sandbox" : timeline.prelaunch ? "Prelaunch" : "In play"}</Badge>
       </header>
       <div className="page-content" key={page}>
         {loadError && <div className="load-alert"><Alert>{loadError} Showing the starting reference.</Alert><button className="button button-secondary" onClick={() => void load()}>Reload journal</button></div>}
-        {page === "overview" && <Overview workspace={workspace} onScene={() => navigate("scenes")} onCheckpoint={() => showReference("checkpoint")}
+        {page === "overview" && <Overview workspace={workspace} onScene={() => navigate("scenes")} onCheckpoint={() => environment === "sandbox" ? navigate("published") : showReference("checkpoint")}
           onThreads={() => showPeople("threads")} onJobs={() => showPeople("jobs")} onRelationship={() => showPeople("relationship")} />}
         {page === "scenes" && <SceneDesk workspace={workspace} onRecord={draft => open({ type: "scene", draft })}
           onRehearsal={draft => open({ type: "rehearsal", draft })} onCopy={(text, label) => void copy(text, label)} />}
         {page === "ledger" && <Ledger journal={workspace.working} onMovement={() => open({ type: "movement" })} onVehicle={() => open({ type: "vehicle" })} />}
         {page === "people" && <People journal={workspace.working} tab={peopleTab} setTab={setPeopleTab}
           onThread={thread => open({ type: "thread", thread })} onJob={job => open({ type: "job", job })} onContact={contact => open({ type: "contact", contact })} />}
-        {page === "canon" && <Reference workspace={workspace} tab={referenceTab} setTab={setReferenceTab} onAudit={() => navigate("audit")}
+        {page === "published" && <Publication environment={environment} {...publication} />}
+        {environment === "canonical" && page === "canon" && <Reference workspace={workspace} tab={referenceTab} setTab={setReferenceTab} onAudit={() => navigate("audit")}
           onAdopt={() => open({ type: "adopt" })} onScene={() => navigate("scenes")} onHandoff={handoff} />}
-        {page === "audit" && <Audit workspace={workspace} onImport={() => open({ type: "audit" })} onCopy={(text, label) => void copy(text, label)} />}
+        {environment === "canonical" && page === "audit" && <Audit workspace={workspace} onImport={() => open({ type: "audit" })} onCopy={(text, label) => void copy(text, label)} />}
       </div>
     </main>
     {modal && <CampaignModal key={modalSequence.current} modal={modal} workspace={workspace} busy={busy} error={saveError}

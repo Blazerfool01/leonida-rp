@@ -348,3 +348,9 @@ select { appearance: none; padding-right: 32px; background-image: url("data:imag
 
 .startup { max-width: 48rem; margin-inline: auto; padding: 3rem 1.5rem; display: grid; gap: 1.25rem; }
 .startup section, .startup header { display: grid; gap: .5rem; }
+
+.environment-picker { display: grid; gap: 6px; padding-inline: 16px; color: var(--muted); font-size: .8rem; }
+.environment-picker select { width: 100%; padding: 7px; }
+.published-images { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); }
+.published-images figure { margin: 0; }
+.published-images img { display: block; width: 100%; border-radius: 8px; }
