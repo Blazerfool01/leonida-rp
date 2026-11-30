@@ -1,5 +1,6 @@
 import { applyCommand, type Command, type Snapshot } from "./model";
 import { seedWorkspace } from "./seed";
+import type { Environment } from "./public-snapshot.mts";
 
 type SavedWorkspace = Snapshot & { lastMutation: string };
 
@@ -19,7 +20,7 @@ function openJournal() {
 }
 
 async function readOrWrite<T>(
-  mode: IDBTransactionMode,
+  environment: Environment, mode: IDBTransactionMode,
   action: (entry: SavedWorkspace | undefined, store: IDBObjectStore, key: string) => T,
 ): Promise<T> {
   const db = await openJournal();
@@ -28,7 +29,8 @@ async function readOrWrite<T>(
       const transaction = db.transaction("workspaces", mode);
       const store = transaction.objectStore("workspaces");
       // An account can host several Pages projects on one origin.
-      const key = new URL("./", window.location.href).pathname;
+      const pathname = new URL("./", window.location.href).pathname;
+      const key = environment === "canonical" ? pathname : `leonida:sandbox:${pathname}`;
       const request = store.get(key);
       let result: T;
       let error: unknown;
@@ -48,18 +50,18 @@ async function readOrWrite<T>(
   }
 }
 
-const snapshotOf = (entry?: SavedWorkspace): Snapshot => ({
+const snapshotOf = (environment: Environment, entry?: SavedWorkspace): Snapshot => ({
   revision: entry?.revision ?? 0,
-  workspace: entry?.workspace ?? seedWorkspace(),
+  workspace: entry?.workspace ?? seedWorkspace(environment),
 });
 
-export function loadWorkspace() {
-  return readOrWrite("readonly", entry => snapshotOf(entry));
+export function loadWorkspace(environment: Environment) {
+  return readOrWrite(environment, "readonly", entry => snapshotOf(environment, entry));
 }
 
-export function saveWorkspace(id: string, revision: number, command: Command) {
-  return readOrWrite("readwrite", (entry, store, key) => {
-    const before = snapshotOf(entry);
+export function saveWorkspace(environment: Environment, id: string, revision: number, command: Command) {
+  return readOrWrite(environment, "readwrite", (entry, store, key) => {
+    const before = snapshotOf(environment, entry);
     if (entry?.lastMutation === id) return before;
     if (before.revision !== revision) throw new WorkspaceConflict(before);
     const after: Snapshot = {

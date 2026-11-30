@@ -18,11 +18,15 @@ The public reference starts at `PRELAUNCH-001`. Scene outcomes and other changes
 
 ## Edit and rebuild
 
-Use Node.js 22.12 or later. From the extracted folder:
+Use Node.js 24. From the extracted folder:
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Run `npm run build` to regenerate `docs/`. Commit the regenerated files for branch-based publishing. The static assets use relative paths and support a GitHub Pages project directory.
+Run `npm run build:pages` to build the Pages artifact into `dist/`. The checked-in `docs/` site serves legacy branch deployment until Pages switches to Actions. Static assets use relative paths for the Pages project directory.
+
+## Publish synchronized snapshots
+
+See [publication operations](PUBLICATION.md) for setup, approvals, sandbox isolation, and GitHub Actions deployment.
