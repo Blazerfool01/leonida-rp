@@ -1,0 +1,10 @@
+# Leonida: Two Lives
+
+> Player-facing workspace for an ongoing roleplay campaign set in the Leonida Keys.
+
+## Campaign reference
+
+- [Player-facing campaign context](./campaign-context.txt) — Campaign rules, agency and spoiler boundary, starting checkpoint, and continuity workflow.
+- [Interactive dashboard](./) — Scene desk, rehearsal lab, ledger, jobs, NPCs, threads, and checkpoint review.
+
+The public reference covers PRELAUNCH-001. Ask the player for a session handoff to continue from a later scene. Andre is exclusively player-controlled. Keep narrator-only information sealed.

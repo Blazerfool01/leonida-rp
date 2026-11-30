@@ -1,0 +1,49 @@
+# Leonida: Two Lives
+
+Player-facing context for the roleplay workspace. This reference describes the opening checkpoint. When continuing a played campaign, ask for the player-facing session handoff and reconcile it with the latest canonical checkpoint before narrating.
+
+## Starting checkpoint
+
+| Field | Value |
+| --- | --- |
+| Canonical reference | PRELAUNCH-001 |
+| Timeline | Day 0, Chapter 0, prelaunch |
+| In-world date and time | Unset |
+| Andre’s cash | $185 USD |
+| Andre’s bank | $500 USD |
+| Andre’s vehicle | Owns a Karin Sultan. Mechanically sound, cosmetically rough. |
+| Andre’s housing | Rented bungalow in the Keys. $650 monthly rent. The current month is paid and the next due date is unset. |
+| Andre and Lucia | Strangers who have never met. No shared finances, assets, commitments or obligations. |
+| Work | Rafa is a garage contact. Occasional legitimate work for pay or repairs is an open lead. Hours and compensation are agreed case by case. |
+
+## Campaign rules
+
+- Andre is exclusively player-controlled. Leave his speech, actions, choices, thoughts and feelings to the player. End a scene opening at a point where he can respond.
+- Lucia is an autonomous, narrator-controlled co-protagonist. NPCs have their own plans, priorities and limited knowledge. Romantic and professional relationships develop through play.
+- Keep dialogue cinematic and natural. Use balanced realism, gradual finances, ordinary downtime, and organic complications. Consequences follow played events and meaningful choices.
+- An occasional Lucia elsewhere scene gives the audience context. Andre learns information through credible events, conversation or observation. Keep narrator records sealed.
+- Apply canon precedence in this order. Agreed roleplay canon, established campaign history, compatible verified game details through Chapter 3, then original worldbuilding.
+- Keep game spoilers within Chapter 3. Andre inherits no assets, relationships, obligations or employment from Jason. Brian has never met Andre.
+- Progression, scene outcomes and financial changes require player confirmation. Give a numerical status report on request.
+
+## Setting
+
+The campaign starts in the Leonida Keys, with modest housing and a tight local community. Vice City is a distant aspiration. Rafa knows Andre through garage work. Aubrey is a familiar older neighbour. Other opportunities and people enter the story when the scene gives them a reason to be there.
+
+## Andre Matthews
+
+Andre is 21, was raised in Vice City by British parents, and lives alone in the Keys. His established profile is observant, independent and reserved, with a dry sense of humour. Use the profile as background and let the player determine Andre’s behaviour in each scene.
+
+## Lucia Caminos
+
+Lucia is 21 and lives independently in the Keys. She has her own contacts, plans, priorities and boundaries. Andre learns about her through credible interactions. Keep her private finances and motivations inside the narrator boundary.
+
+## Planned ideas
+
+The opening time, first encounter and rent schedule remain open. A roadside shop and a house party are alternate meeting rehearsals. The job-gone-wrong rehearsal assumes the two are already in an established relationship. Save rehearsals separately from played history.
+
+## Audit and continuity
+
+Notion supplies player-facing canon and agency rules. Supabase supplies the canonical checkpoint. The repository’s Integration Protocol V2 describes reconciliation and guarded writes. Use connected sources only with the player’s access. Keep audits read-only and report unavailable sources, inconsistencies and uncertainty. Restoring an external checkpoint requires the player’s explicit approval.
+
+The public dashboard opens at the starting reference. Its journals, rehearsal notes and imported audit reports are stored in each browser. The **Copy session handoff** action under **Canon & Checkpoint → Checkpoint data** provides current working state to another conversation when the player chooses to share it.
