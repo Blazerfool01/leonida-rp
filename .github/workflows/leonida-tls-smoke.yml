@@ -33,10 +33,10 @@ jobs:
           import net from 'node:net';
           import tls from 'node:tls';
           import { once } from 'node:events';
-          
+
           const host = 'aws-0-eu-central-1.pooler.supabase.com';
           const sslRequest = Buffer.from('0000000804d2162f', 'hex');
-          
+
           async function handshake(expectedHost) {
             const socket = net.createConnection({ host, port: 5432 });
             socket.setTimeout(10000, () => socket.destroy(new Error('TLS probe timed out')));
@@ -62,7 +62,7 @@ jobs:
               socket.destroy();
             }
           }
-          
+
           if (process.argv.includes('--baseline')) {
             await assert.rejects(handshake(host), { code: 'SELF_SIGNED_CERT_IN_CHAIN' });
             console.log('Baseline: Node rejects the chain without the Supabase CA.');
