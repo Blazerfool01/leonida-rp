@@ -50,11 +50,34 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: Prepare sandbox database CA
+        if: vars.LEONIDA_SANDBOX_SYNC == 'true'
+        shell: bash
+        run: |
+          ca_file="$RUNNER_TEMP/leonida-supabase-ca.crt"
+          curl --fail --silent --show-error --proto '=https' --max-time 30 \
+            --output "$ca_file" \
+            https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt
+          printf '%s  %s\n' '700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7' "$ca_file" | sha256sum --check
       - name: Process approved sandbox changes
         if: vars.LEONIDA_SANDBOX_SYNC == 'true'
         env:
           LEONIDA_PUBLICATION_DATABASE_URL: ${{ secrets.LEONIDA_SANDBOX_DATABASE_URL }}
-        run: node scripts/publish.mjs sandbox
+          NODE_EXTRA_CA_CERTS: ${{ runner.temp }}/leonida-supabase-ca.crt
+          PGSSLMODE: verify-full
+        run: |
+          node --input-type=module <<'NODE'
+          const url = URL.parse(process.env.LEONIDA_PUBLICATION_DATABASE_URL ?? '');
+          const modes = url?.searchParams.getAll('sslmode') ?? [];
+          const overrides = ['ssl', 'sslrootcert', 'sslcert', 'sslkey', 'uselibpqcompat'];
+          if (!url || !['postgres:', 'postgresql:'].includes(url.protocol) ||
+              (modes.length > 0 && (modes.length !== 1 || modes[0] !== 'verify-full')) ||
+              overrides.some(key => url.searchParams.has(key))) {
+            console.error('Sandbox database URL must use hostname-verified TLS with the workflow CA.');
+            process.exit(1);
+          }
+          NODE
+          node scripts/publish.mjs sandbox
       - name: Process approved canonical changes
         if: vars.LEONIDA_CANONICAL_SYNC == 'true'
         env:

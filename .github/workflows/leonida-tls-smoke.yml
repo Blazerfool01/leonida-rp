@@ -1,0 +1,74 @@
+name: Leonida public CA smoke check
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tls-smoke:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/leonida-sandbox-tls'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24"
+      - name: Download and verify public Supabase CA
+        shell: bash
+        run: |
+          ca_file="$RUNNER_TEMP/leonida-supabase-ca.crt"
+          curl --fail --silent --show-error --proto '=https' --max-time 30 \
+            --output "$ca_file" \
+            https://supabase-downloads.s3-ap-southeast-1.amazonaws.com/prod/ssl/prod-ca-2021.crt
+          printf '%s  %s\n' '700723581420dd1ac98fd7e9ac529f0ef210eadcaf87fc868a3ad7d114c2f3b7' "$ca_file" | sha256sum --check
+      - name: Verify TLS hostname on a documented public pooler
+        shell: bash
+        env:
+          NODE_EXTRA_CA_CERTS: ${{ runner.temp }}/leonida-supabase-ca.crt
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import net from 'node:net';
+          import tls from 'node:tls';
+          import { once } from 'node:events';
+
+          const host = 'aws-0-eu-central-1.pooler.supabase.com';
+          const sslRequest = Buffer.from('0000000804d2162f', 'hex');
+
+          async function handshake(expectedHost) {
+            const socket = net.createConnection({ host, port: 5432 });
+            socket.setTimeout(10000, () => socket.destroy(new Error('TLS probe timed out')));
+            try {
+              await once(socket, 'connect');
+              const response = once(socket, 'data');
+              socket.write(sslRequest);
+              const [reply] = await response;
+              assert.equal(reply.toString(), 'S');
+              const secure = tls.connect({
+                socket,
+                servername: host,
+                rejectUnauthorized: true,
+                checkServerIdentity: (_, certificate) => tls.checkServerIdentity(expectedHost, certificate),
+              });
+              try {
+                await once(secure, 'secureConnect');
+                assert.equal(secure.authorized, true);
+              } finally {
+                secure.destroy();
+              }
+            } finally {
+              socket.destroy();
+            }
+          }
+
+          if (process.argv.includes('--baseline')) {
+            await assert.rejects(handshake(host), { code: 'SELF_SIGNED_CERT_IN_CHAIN' });
+            console.log('Baseline: Node rejects the chain without the Supabase CA.');
+          } else {
+            await handshake(host);
+            await assert.rejects(handshake('wrong-host.invalid'), { code: 'ERR_TLS_CERT_ALTNAME_INVALID' });
+            console.log('PASS: verified certificate and hostname, and rejected a wrong hostname.');
+          }
+          NODE
